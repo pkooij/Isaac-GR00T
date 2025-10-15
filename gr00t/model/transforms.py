@@ -79,7 +79,9 @@ def collate(features: List[dict], eagle_processor) -> dict:
         else:
             # state, state_mask, action and action_mask.
             # Stack to form the batch dimension.
-            batch[key] = torch.from_numpy(np.stack(values))
+            stacked = np.stack(values)
+            t = torch.from_numpy(stacked)
+            batch[key] = t
     return batch
 
 
@@ -339,7 +341,28 @@ class GR00TTransform(InvertibleModalityTransform):
 
     def apply_batch(self, data: dict, batch_size: int) -> dict:
         # Split on batch dimension.
-        data_split = [tree.map_structure(lambda x: x[i], data) for i in range(batch_size)]
+        # CRITICAL FIX: Extract language annotations BEFORE tree.map_structure to avoid character-by-character splitting
+        # tree.map_structure treats strings as indexable sequences, so x[i] on a list of strings would extract
+        # individual characters instead of the full string for each batch item.
+        language_annotation = None
+        language_key = None
+        for key in data.keys():
+            if "annotation" in key:
+                language_key = key
+                language_annotation = data[key]
+                break
+        
+        # Remove language from data before tree.map_structure
+        data_without_language = {k: v for k, v in data.items() if "annotation" not in k}
+        
+        # Split on batch dimension
+        data_split = [tree.map_structure(lambda x: x[i], data_without_language) for i in range(batch_size)]
+        
+        # Add language back to each batch item
+        if language_annotation is not None and isinstance(language_annotation, list):
+            for i in range(batch_size):
+                data_split[i][language_key] = language_annotation[i] if i < len(language_annotation) else language_annotation[0]
+        
         # Process each element.
         data_split_processed = [self.apply_single(elem) for elem in data_split]
         return collate(data_split_processed, self.eagle_processor)

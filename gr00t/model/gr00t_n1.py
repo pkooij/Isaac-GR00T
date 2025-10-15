@@ -184,7 +184,7 @@ class GR00T_N1_5(PreTrainedModel):
         backbone_inputs = self.backbone.prepare_input(inputs)
         action_inputs = self.action_head.prepare_input(inputs)
 
-        def to_device_with_maybe_dtype(x):
+        def to_device_with_maybe_dtype(x, key=None):
             # Only cast to self.compute_dtype if the tensor is floating
             if torch.is_floating_point(x):
                 return x.to(self.device, dtype=self.action_head.dtype)
@@ -192,8 +192,18 @@ class GR00T_N1_5(PreTrainedModel):
                 # Keep original dtype
                 return x.to(self.device)
 
-        backbone_inputs = tree.map_structure(to_device_with_maybe_dtype, backbone_inputs)
-        action_inputs = tree.map_structure(to_device_with_maybe_dtype, action_inputs)
+        # Apply to_device with debug for state
+        def apply_to_dict(d):
+            result = {}
+            for k, v in d.items():
+                if k == "state":
+                    result[k] = to_device_with_maybe_dtype(v, key="state")
+                else:
+                    result[k] = to_device_with_maybe_dtype(v)
+            return result
+        
+        backbone_inputs = BatchFeature(apply_to_dict(backbone_inputs))
+        action_inputs = BatchFeature(apply_to_dict(action_inputs))
         return backbone_inputs, action_inputs
 
     @classmethod
