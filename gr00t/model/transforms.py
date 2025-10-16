@@ -79,9 +79,7 @@ def collate(features: List[dict], eagle_processor) -> dict:
         else:
             # state, state_mask, action and action_mask.
             # Stack to form the batch dimension.
-            stacked = np.stack(values)
-            t = torch.from_numpy(stacked)
-            batch[key] = t
+            batch[key] = torch.from_numpy(np.stack(values))
     return batch
 
 
@@ -341,9 +339,8 @@ class GR00TTransform(InvertibleModalityTransform):
 
     def apply_batch(self, data: dict, batch_size: int) -> dict:
         # Split on batch dimension.
-        # CRITICAL FIX: Extract language annotations BEFORE tree.map_structure to avoid character-by-character splitting
-        # tree.map_structure treats strings as indexable sequences, so x[i] on a list of strings would extract
-        # individual characters instead of the full string for each batch item.
+        # fix: Extract language annotations before tree.map_structure to avoid character-by-character splitting. 
+        # tree.map_structure treats strings as indexable sequences, so x[i] on a list of strings would extract individual characters instead of the full string for each batch item.
         language_annotation = None
         language_key = None
         for key in data.keys():
