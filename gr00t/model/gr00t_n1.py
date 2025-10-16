@@ -194,6 +194,7 @@ class GR00T_N1_5(PreTrainedModel):
 
         backbone_inputs = tree.map_structure(to_device_with_maybe_dtype, backbone_inputs)
         action_inputs = tree.map_structure(to_device_with_maybe_dtype, action_inputs)
+        
         return backbone_inputs, action_inputs
 
     @classmethod

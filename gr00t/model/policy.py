@@ -186,9 +186,18 @@ class Gr00tPolicy(BasePolicy):
         return unnormalized_action
 
     def _get_action_from_normalized_input(self, normalized_input: Dict[str, Any]) -> torch.Tensor:
-        # Set up autocast context if needed
-        with torch.inference_mode(), torch.autocast(device_type="cuda", dtype=COMPUTE_DTYPE):
-            model_pred = self.model.get_action(normalized_input)
+        # Set up autocast context if needed - use actual device instead of hardcoded "cuda"
+        # Determine device type from model's device
+        device_type = str(self.device).split(":")[0]  # Extract device type (cuda, cpu, mps, etc.)
+        
+        # Only use autocast if the device supports it and it's beneficial
+        if device_type == "cuda":
+            with torch.inference_mode(), torch.autocast(device_type=device_type, dtype=COMPUTE_DTYPE):
+                model_pred = self.model.get_action(normalized_input)
+        else:
+            # For CPU/MPS, don't use autocast to avoid dtype issues
+            with torch.inference_mode():
+                model_pred = self.model.get_action(normalized_input)
 
         normalized_action = model_pred["action_pred"].float()
         return normalized_action

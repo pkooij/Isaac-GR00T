@@ -257,8 +257,15 @@ class FlowmatchingActionHead(nn.Module):
                 self.model.eval()
 
     def sample_time(self, batch_size, device, dtype):
-        sample = self.beta_dist.sample([batch_size]).to(device, dtype=dtype)
-        return (self.config.noise_s - sample) / self.config.noise_s
+        from torch.distributions import Beta
+        beta_float32 = Beta(
+            torch.tensor(self.config.noise_beta_alpha, dtype=torch.float32),
+            torch.tensor(self.config.noise_beta_beta, dtype=torch.float32)
+        )
+        sample = beta_float32.sample([batch_size]).to(device)
+        result = (self.config.noise_s - sample) / self.config.noise_s
+        # Convert to target dtype after sampling
+        return result.to(dtype=dtype)
 
     def prepare_input(self, batch: dict) -> BatchFeature:
         return BatchFeature(data=batch)
@@ -405,6 +412,7 @@ class FlowmatchingActionHead(nn.Module):
 
             # Update actions using euler integration.
             actions = actions + dt * pred_velocity
+
         return BatchFeature(data={"action_pred": actions})
 
     @property
